@@ -1,0 +1,65 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    if: github.event.created
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
+      prerelease: ${{ steps.tag.outputs.prerelease }}
+    steps:
+      - name: Check for a v-prefixed SemVer tag
+        id: tag
+        shell: bash
+        run: |
+          # Numeric identifiers cannot have leading zeros except in build metadata.
+          number='(0|[1-9][0-9]*)'
+          identifier="($number|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)"
+          prerelease="(-$identifier([.]$identifier)*)?"
+          metadata='([+][0-9a-zA-Z-]+([.][0-9a-zA-Z-]+)*)?'
+          if [[ $GITHUB_REF_NAME =~ ^v$number[.]$number[.]$number$prerelease$metadata$ ]]; then
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+            if [[ ${GITHUB_REF_NAME%%+*} == *-* ]]; then
+              echo "prerelease=true" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+
+  release:
+    needs: validate
+    if: needs.validate.outputs.version != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+        with:
+          just-version: '1.59.0'
+      - name: Build and test the tagged version
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          npm pkg set "version=$VERSION"
+          just build
+          unzip -t out/decky-syncthing.zip
+      - name: Publish the installable ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ needs.validate.outputs.prerelease || 'false' }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" out/decky-syncthing.zip \
+            --verify-tag --title "$GITHUB_REF_NAME" --generate-notes \
+            --prerelease="$PRERELEASE"
