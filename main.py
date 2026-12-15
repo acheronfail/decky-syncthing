@@ -1,9 +1,12 @@
 import asyncio
+import http.client
 import os
 import subprocess
 from pathlib import Path
+from xml.parsers import expat
 
 import decky
+from syncthing_api import ApiError, Syncthing
 
 APP = "io.github.martchus.syncthingtray"
 SESSION = "gamescope-session.target"
@@ -66,6 +69,7 @@ class Plugin:
         self.enabled = Path(decky.DECKY_PLUGIN_SETTINGS_DIR) / "game-mode-enabled"
         self.lock = asyncio.Lock()
         self.error = None
+        self.scanning = False
 
     async def _status(self):
         running = await asyncio.to_thread(active, UNIT)
@@ -73,7 +77,31 @@ class Plugin:
 
     async def get_status(self):
         async with self.lock:
-            return await self._status()
+            status = await self._status()
+        if status["running"]:
+            try:
+                status["sync"] = await asyncio.to_thread(lambda: Syncthing(PROFILE).snapshot())
+            except ApiError as error:
+                status["syncError"] = str(error)
+            except (OSError, http.client.HTTPException, expat.ExpatError, ValueError, KeyError, TypeError):
+                status["syncError"] = "Waiting for Syncthing’s local API…"
+        return status
+
+    async def rescan(self):
+        if self.scanning:
+            return "A scan is already in progress."
+        self.scanning = True
+        try:
+            if not await asyncio.to_thread(active, UNIT):
+                return "Start Syncthing before scanning."
+            await asyncio.to_thread(lambda: Syncthing(PROFILE).scan())
+            return None
+        except TimeoutError:
+            return "The scan may still be running."
+        except (ApiError, OSError, http.client.HTTPException, expat.ExpatError, ValueError):
+            return "Rescan failed. Check Syncthing Tray for folder errors."
+        finally:
+            self.scanning = False
 
     async def _apply(self, enabled: bool):
         self.error = None

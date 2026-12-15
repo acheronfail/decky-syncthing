@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.modules["decky"] = types.SimpleNamespace(logger=logging, DECKY_PLUGIN_SETTINGS_DIR="")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "py_modules"))
 import main
 
 
@@ -110,3 +111,18 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
         await self.plugin._uninstall()
         await self.plugin.restore()
         self.assertFalse(self.running)
+
+    async def test_off_skips_api_and_rejects_scan(self):
+        with patch.object(main, "Syncthing") as api:
+            self.assertNotIn("sync", await self.plugin.get_status())
+            self.assertIn("Start Syncthing", await self.plugin.rescan())
+            api.assert_not_called()
+
+    async def test_service_stays_controllable_when_api_unavailable(self):
+        self.running = True
+        with patch.object(main, "Syncthing", side_effect=ConnectionRefusedError):
+            status = await self.plugin.get_status()
+            self.assertIn("syncError", status)
+            self.assertTrue(status["running"])
+            self.assertIn("failed", await self.plugin.rescan())
+        self.assertFalse((await self.plugin.set_enabled(False))["running"])
