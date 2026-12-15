@@ -1,4 +1,4 @@
-# decky-syncthing
+# Syncthing Tray for Decky
 
 Run Syncthing in Steam Deck Game Mode with one switch in Decky Loader.
 
@@ -8,10 +8,12 @@ The plugin uses the Syncthing executable bundled with the Syncthing Tray Flatpak
 
 Set up [Decky Loader](https://decky.xyz/) and [Syncthing Tray](https://flathub.org/apps/io.github.martchus.syncthingtray) on the Deck first. Open Tray in Desktop Mode and check that your folders sync.
 
+**Upgrading from this project's v0.1.0?** Remove **Syncthing** by **acheronfail** in Decky first. The store update for that name belongs to another plugin. Leave the Syncthing Tray Flatpak installed.
+
 1. Save [decky-syncthing.zip](https://github.com/acheronfail/decky-syncthing/releases/latest/download/decky-syncthing.zip) to the Deck’s Downloads folder. Leave it zipped.
 2. In Game Mode, press **…** and open **Decky → Settings → General**. Enable **Developer mode**.
 3. Open **Developer → Install Plugin from ZIP File → Browse**. Choose `Downloads/decky-syncthing.zip` and confirm.
-4. Open **Decky → Syncthing** and turn on **Run in Game Mode**.
+4. Open **Decky → Syncthing Tray** and turn on **Run in Game Mode**.
 
 The switch starts off. Decky remembers your choice and starts Syncthing when you return to Game Mode. Switching it off or leaving Game Mode stops the plugin’s process. Tray’s desktop autostart stays as you configured it.
 

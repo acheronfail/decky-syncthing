@@ -1,6 +1,6 @@
 {
-  "name": "decky-syncthing",
-  "version": "0.1.0",
+  "name": "decky-syncthing-tray",
+  "version": "0.1.1",
   "private": true,
   "description": "Control Syncthing Tray's bundled Syncthing in Steam Deck Game Mode.",
   "author": "acheronfail",
